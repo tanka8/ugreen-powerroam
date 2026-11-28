@@ -6,9 +6,10 @@ updates:
   # The actions are what goes stale.
   #
   # hacs/action and home-assistant/actions/hassfest are pinned to a full commit
-  # on their default branch rather than to a release tag. Dependabot follows
-  # tags, so expect to refresh those two by hand; the comment beside each pin in
-  # tests.yml says which commit it is.
+  # on their default branch rather than to a release tag. Dependabot has moved
+  # the hassfest pin to a newer master commit on its own (#13), but it leaves the
+  # comment beside the pin in tests.yml, which dates the commit, as it was:
+  # correct that date when merging one of these.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

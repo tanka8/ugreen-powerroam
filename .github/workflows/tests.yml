@@ -65,9 +65,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Pinned to a commit rather than @master so an upstream change cannot break
-      # CI unannounced. This is master as of 2026-10-17; the repository has no
-      # release tags worth following (its only tag is 1.0.0), so bump it by hand.
-      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master, 2026-10-17
+      # CI unannounced. This is master as of 2026-11-23; the repository has no
+      # release tags worth following (its only tag is 1.0.0). Dependabot does
+      # propose newer master commits, but leaves the date here as it was.
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master, 2026-11-23
 
   hacs:
     runs-on: ubuntu-latest
