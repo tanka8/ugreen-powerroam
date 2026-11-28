@@ -355,3 +355,16 @@ CLOUD_SENSORS = set(SENSORS) - BLE_ONLY_SENSORS
 # seconds (so history/statistics don't break); suggested_unit_of_measurement
 # tells HA's frontend to display and store new stats in hours instead.
 SUGGESTED_HOURS = {"discharge_remain_time", "charge_remain_time"}
+
+# Cell voltages arrive in whole millivolts, and native stays that way. Shown as
+# millivolts, Home Assistant groups the digits: 3278 mV reads "3,278 mV", and
+# the grouping comma is easily taken for a decimal one (issue #9). Volts to
+# three decimals carry the same resolution and read as what they are: 3.278 V.
+#
+# Home Assistant stores the suggested unit only when an entity is first
+# registered, so cells set up by an earlier version keep millivolts until their
+# unit is changed to V in the entity's settings; the three decimals then follow
+# on their own. The unique_id is deliberately not bumped the way it was for
+# SUGGESTED_HOURS: that would orphan seven enabled entities per unit and start
+# their replacements with no history.
+SUGGESTED_VOLTS = {f"cell_voltage_{n}" for n in range(1, 8)}

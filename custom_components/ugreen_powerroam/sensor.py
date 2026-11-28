@@ -23,6 +23,7 @@ from .const import (
     ENERGY_SENSORS,
     SENSORS,
     SUGGESTED_HOURS,
+    SUGGESTED_VOLTS,
     TRANSPORT_BLE,
 )
 from .energy import PowerIntegrator
@@ -79,6 +80,9 @@ class UgreenSensor(SensorEntity):
             # from before the unit was seconds - that entry has "s" baked
             # into its cached suggested_unit_of_measurement.
             unique_key = f"{key}_v2"
+        if key in SUGGESTED_VOLTS:
+            self._attr_suggested_unit_of_measurement = "V"
+            self._attr_suggested_display_precision = 3
         self._attr_unique_id = f"{api.unique_id_base}_{unique_key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, api.unique_id_base)},
