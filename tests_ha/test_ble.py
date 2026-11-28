@@ -548,13 +548,17 @@ async def test_failed_attempts_while_connecting_do_not_drop_the_link(
 
     establish_connection() calls disconnected_callback for each attempt that
     fails before the one that works. Those used to set _disconnected, so
-    _connect_once() returned straight away and the cycle started over.
+    _connect_once() returned straight away and the cycle started over. As in
+    bleak-retry-connector, every attempt uses the same client, so the failed
+    ones report the very client that is then returned.
     """
     client = FakeClient()
 
     async def establish(*args, disconnected_callback=None, **kwargs):
         for _ in range(3):
-            disconnected_callback(FakeClient(connected=False))
+            client.is_connected = False
+            disconnected_callback(client)
+        client.is_connected = True
         return client
 
     monkeypatch.setattr(ble, "establish_connection", establish)
@@ -576,6 +580,7 @@ async def test_failed_attempts_while_connecting_do_not_drop_the_link(
 
 
 def test_a_stale_client_cannot_end_the_current_connection(device) -> None:
+    """The previous connection's disconnect can land after the next is up."""
     device._client = FakeClient()
 
     device._on_disconnect(FakeClient(connected=False))
