@@ -69,6 +69,7 @@ debug key.
 | Input Energy, Total Output Energy | `sensor` | kWh, for the Energy dashboard - see [Energy dashboard](#energy-dashboard) |
 | AC Input / Output Voltage, DC Voltage | `sensor` | V |
 | Battery Temperature ×2, Inverter Temperature ×2 | `sensor` | °C |
+| Cell 1-7 Voltage | `sensor` | V, to three decimals; Bluetooth only. Cells first set up by v1.2.0 or earlier stay in mV until their unit is changed to V in the sensor's settings |
 | Fault Code | `sensor` | raw code, empty when healthy |
 | Work Mode | `sensor` | raw numeric mode - meaning unconfirmed |
 

@@ -30,6 +30,7 @@ from custom_components.ugreen_powerroam.const import (
     BLE_SENSORS,
     CLOUD_RAW_FIELDS,
     DOMAIN,
+    SUGGESTED_VOLTS,
 )
 from custom_components.ugreen_powerroam.sensor import (
     UgreenBleLinkSensor,
@@ -290,15 +291,22 @@ async def test_energy_sensors_are_for_the_energy_dashboard(hass) -> None:
 
 
 class ConnectedClient:
-    """Enough of a bleak client for UgreenBleDevice.available."""
+    """Enough of a bleak client for UgreenBleDevice.available, and for unloading."""
 
     is_connected = True
+
+    async def disconnect(self) -> None:
+        self.is_connected = False
+
+
+def device_frame(cmd: int, data: bytes) -> bytes:
+    body = protocol.REPLY_PREFIX + bytes([cmd]) + len(data).to_bytes(2, "little") + data
+    return protocol.HEADER + body + protocol.crc16_modbus(body).to_bytes(2, "little")
 
 
 def totals_frame(input_w: int, output_w: int) -> bytes:
     data = input_w.to_bytes(2, "little") + output_w.to_bytes(2, "little")
-    body = protocol.REPLY_PREFIX + bytes([protocol.OP_TOTALS]) + b"\x04\x00" + data
-    return protocol.HEADER + body + protocol.crc16_modbus(body).to_bytes(2, "little")
+    return device_frame(protocol.OP_TOTALS, data)
 
 
 async def test_energy_accrues_while_live_and_pauses_while_the_link_is_down(
@@ -407,3 +415,63 @@ def test_a_reading_that_is_not_a_number_is_not_integrated() -> None:
     sensor = energy_sensor(data={"charge_power_all": "n/a"})
 
     assert sensor._live_power() is None
+
+
+# -- cell voltages ------------------------------------------------------------
+
+
+def battery_frame(*millivolts: int) -> bytes:
+    """A 0x09 frame cut short after the seven cell voltages."""
+    cells = b"".join(mv.to_bytes(2, "little") for mv in millivolts)
+    return device_frame(protocol.OP_BATTERY, b"\x00\x00" + cells)
+
+
+async def test_cell_voltages_read_in_volts_to_the_millivolt(hass) -> None:
+    """Regression, issue #9: 3278 mV showed as "3,278", read as a decimal comma."""
+    entry = await setup_ble(hass)
+    device = hass.data[DOMAIN][entry.entry_id]["hub"]
+    entries = sensor_entries(hass, entry)
+
+    cells = (3278, 3279, 3280, 3276, 3277, 3278, 3279)
+    device._client = ConnectedClient()
+    device._on_notify(None, bytearray(battery_frame(*cells)))
+    device._schedule_notify(immediate=True)
+
+    for n, millivolts in enumerate(cells, start=1):
+        state = hass.states.get(entries[f"cell_voltage_{n}"].entity_id)
+        assert state.attributes["unit_of_measurement"] == "V"
+        assert float(state.state) == pytest.approx(millivolts / 1000)
+    for key in SUGGESTED_VOLTS:
+        assert entries[key].options["sensor"]["suggested_display_precision"] == 3
+
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_cells_registered_by_an_earlier_version_keep_millivolts(hass) -> None:
+    """Home Assistant settles a suggested unit when an entity is first registered.
+
+    So an upgrade leaves these in millivolts, and they must not get worse for it
+    (3,278.000 mV). Switching the unit to V by hand brings the three decimals.
+    """
+    entry = ble_entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{SERIAL}_cell_voltage_1", config_entry=entry
+    ).entity_id
+
+    await setup_ble(hass, entry)
+
+    options = registry.async_get(entity_id).options
+    assert "sensor.private" not in options
+    assert options["sensor"]["suggested_display_precision"] == 0
+
+    registry.async_update_entity_options(
+        entity_id, "sensor", {**options["sensor"], "unit_of_measurement": "V"}
+    )
+    await hass.async_block_till_done()
+
+    options = registry.async_get(entity_id).options
+    assert options["sensor"]["suggested_display_precision"] == 3
+
+    await hass.config_entries.async_unload(entry.entry_id)

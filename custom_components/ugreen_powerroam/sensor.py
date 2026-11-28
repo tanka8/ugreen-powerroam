@@ -23,6 +23,7 @@ from .const import (
     ENERGY_SENSORS,
     SENSORS,
     SUGGESTED_HOURS,
+    SUGGESTED_VOLTS,
     TRANSPORT_BLE,
 )
 from .energy import PowerIntegrator
@@ -79,6 +80,9 @@ class UgreenSensor(SensorEntity):
             # from before the unit was seconds - that entry has "s" baked
             # into its cached suggested_unit_of_measurement.
             unique_key = f"{key}_v2"
+        if key in SUGGESTED_VOLTS:
+            # The three decimals come from suggested_display_precision below.
+            self._attr_suggested_unit_of_measurement = "V"
         self._attr_unique_id = f"{api.unique_id_base}_{unique_key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, api.unique_id_base)},
@@ -87,6 +91,21 @@ class UgreenSensor(SensorEntity):
             model=api.device_name,
             serial_number=api.sn,
         )
+
+    @property
+    def suggested_display_precision(self) -> int | None:
+        """Three decimals for a cell voltage shown in volts, and only then.
+
+        A cell registered by an earlier version still shows millivolts. Given a
+        precision of 3 for volts, Home Assistant scales it by the unit ratio to
+        0 for millivolts - except that before its 2026-11-09 fix (core #191360)
+        it then took that 0 as unset and fell back to 3: "3,278.000 mV". Left
+        unset for any other unit, the precision comes from the device class
+        instead, which gives millivolts no decimals on every version.
+        """
+        if self._key in SUGGESTED_VOLTS:
+            return 3 if self.unit_of_measurement == "V" else None
+        return super().suggested_display_precision
 
     @property
     def native_value(self):
