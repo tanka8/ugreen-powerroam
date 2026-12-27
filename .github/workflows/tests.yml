@@ -46,10 +46,13 @@ jobs:
       # The floor is the release this was written against (0.13.373, Home Assistant
       # 2026.10.2). If the Python version here ever stops satisfying the harness,
       # pip fails on it instead of quietly falling back to an old release.
-      - run: >
-          pip install "pytest-homeassistant-custom-component>=0.13.373"
-          aiousbwatcher serialx pyserial usb-devices
-          bluetooth-adapters habluetooth bleak bleak-retry-connector
+      - run: pip install "pytest-homeassistant-custom-component>=0.13.373"
+      # At the versions that Home Assistant release pins: the newest habluetooth is
+      # often ahead of it, and the harness then fails before any test runs.
+      - run: |
+          constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+          pip install -c "$constraints" aiousbwatcher serialx pyserial usb-devices \
+            bluetooth-adapters habluetooth bleak bleak-retry-connector
       # So the version under test is visible in the log.
       - name: show the resolved Home Assistant versions
         run: |
